@@ -160,10 +160,11 @@
   }
   function resultView(view) {
     resultsView = view;
-    for (const [id, value] of [['viewReady','ready'],['viewQueue','queue']]) { $(id).classList.toggle('selected', view === value); $(id).setAttribute('aria-pressed', String(view === value)); }
-    $('jobQueue').hidden = view !== 'queue'; $('gallery').hidden = view !== 'ready';
-    $('emptyState').hidden = view !== 'ready' || gallery.length > 0;
-    $('galleryTools').hidden = view !== 'ready' || !gallery.length;
+    for (const [id, value] of [['viewReady','ready'],['viewAll','all'],['viewQueue','queue']]) { $(id).classList.toggle('selected', view === value); $(id).setAttribute('aria-pressed', String(view === value)); }
+    const photos = view === 'ready' || view === 'all';
+    $('jobQueue').hidden = view !== 'queue'; $('gallery').hidden = view !== 'ready'; $('allPhotos').hidden = view !== 'all' || !gallery.length;
+    $('emptyState').hidden = !photos || gallery.length > 0;
+    $('galleryTools').hidden = !photos || !gallery.length;
   }
   async function downloadGroup(all) {
     const items = all ? gallery : gallery.filter(item => selected.has(item.id));
@@ -172,14 +173,41 @@
     catch (error) { notice(error.message); }
     finally { button.disabled = false; selectionTools(); }
   }
-  function openImage(item) { selectedImage = item; $('lightboxImage').src = item.url; $('lightboxInfo').textContent = `${item.width} × ${item.height} · seed ${item.seed}`; $('lightboxPrompt').textContent = item.prompt; $('lightbox').showModal(); }
+  const ordered = () => [...gallery].reverse();
+  function openImage(item) {
+    const list = ordered(), index = list.indexOf(item); if (index < 0) return;
+    selectedImage = item; $('lightboxImage').src = item.url;
+    $('lightboxInfo').textContent = `${index + 1} / ${list.length} · ${item.width} × ${item.height} · seed ${item.seed}`;
+    $('lightboxPrompt').textContent = item.prompt;
+    $('lightboxPrev').disabled = index === 0; $('lightboxNext').disabled = index === list.length - 1;
+    $('lightboxPrev').hidden = $('lightboxNext').hidden = list.length < 2;
+    if (!$('lightbox').open) $('lightbox').showModal();
+  }
+  function stepImage(delta) {
+    if (!selectedImage) return; const list = ordered(), next = list[list.indexOf(selectedImage) + delta];
+    if (next) openImage(next);
+  }
+  function syncCardChecks() { document.querySelectorAll('#gallery .image-select input').forEach(box => { box.checked = selected.has(box.dataset.id); }); }
+  function renderAllPhotos() {
+    const grid = $('allPhotos'); grid.replaceChildren();
+    for (const item of ordered()) {
+      const tile = document.createElement('div'); tile.className = 'photo-tile'; tile.classList.toggle('picked', selected.has(item.id));
+      const open = document.createElement('button'); open.type = 'button'; open.className = 'photo-open'; open.setAttribute('aria-label', 'Открыть фото');
+      const img = document.createElement('img'); img.src = item.url; img.alt = item.prompt; img.loading = 'lazy'; img.decoding = 'async';
+      open.append(img); open.onclick = () => openImage(item);
+      const pick = document.createElement('label'); pick.className = 'photo-pick'; pick.title = 'Выбрать';
+      const box = document.createElement('input'); box.type = 'checkbox'; box.checked = selected.has(item.id); box.setAttribute('aria-label', `Выбрать кадр ${item.id}`);
+      box.onchange = () => { box.checked ? selected.add(item.id) : selected.delete(item.id); tile.classList.toggle('picked', box.checked); syncCardChecks(); selectionTools(); };
+      pick.append(box); tile.append(open, pick); grid.append(tile);
+    }
+  }
   function renderGallery() {
     $('emptyState').hidden = gallery.length > 0; $('clearGallery').hidden = gallery.length === 0;
     $('resultCount').textContent = gallery.length ? `${gallery.length} ${gallery.length === 1 ? 'кадр' : gallery.length < 5 ? 'кадра' : 'кадров'} в этой сессии` : 'Здесь появится первая идея';
     $('gallery').replaceChildren();
     for (const item of [...gallery].reverse()) {
       const card = document.createElement('article'); card.className = 'image-card';
-      const pick = document.createElement('label'); pick.className = 'image-select'; const checkbox = document.createElement('input'); checkbox.type = 'checkbox'; checkbox.checked = selected.has(item.id); checkbox.setAttribute('aria-label', `Выбрать кадр ${item.id}`); const pickText = document.createElement('span'); pickText.textContent = 'Выбрать'; pick.append(checkbox, pickText); checkbox.onchange = () => { checkbox.checked ? selected.add(item.id) : selected.delete(item.id); selectionTools(); };
+      const pick = document.createElement('label'); pick.className = 'image-select'; const checkbox = document.createElement('input'); checkbox.type = 'checkbox'; checkbox.checked = selected.has(item.id); checkbox.setAttribute('aria-label', `Выбрать кадр ${item.id}`); checkbox.dataset.id = item.id; const pickText = document.createElement('span'); pickText.textContent = 'Выбрать'; pick.append(checkbox, pickText); checkbox.onchange = () => { checkbox.checked ? selected.add(item.id) : selected.delete(item.id); renderAllPhotos(); selectionTools(); };
       const imageButton = document.createElement('button'); imageButton.className = 'image-button'; imageButton.setAttribute('aria-label', 'Увеличить изображение');
       const img = document.createElement('img'); img.src = item.url; img.alt = item.prompt; img.loading = 'lazy';
       const overlay = document.createElement('span'); overlay.className = 'image-overlay'; overlay.textContent = 'KREA 2 · ВАШ КАДР'; imageButton.append(img, overlay); imageButton.onclick = () => openImage(item);
@@ -191,7 +219,9 @@
       for (const [label, action] of [['Скачать ↗', () => saveImage(item)], ['Повторить seed', () => { $('randomSeed').checked = false; $('seedField').hidden = false; $('seed').value = item.seed; $('prompt').value = item.prompt; promptCount(); toast('Промпт и seed восстановлены'); }], ['Удалить', () => { URL.revokeObjectURL(item.url); selected.delete(item.id); gallery = gallery.filter(x => x !== item); renderGallery(); }]]) { const button = document.createElement('button'); button.textContent = label; button.onclick = action; actions.append(button); }
       info.append(text, meta, actions); card.append(pick, imageButton, info); $('gallery').append(card);
     }
-    selectionTools(); resultView(resultsView);
+    renderAllPhotos(); selectionTools(); resultView(resultsView);
+    if (selectedImage && !gallery.includes(selectedImage)) $('lightbox').close();
+    else if (selectedImage) openImage(selectedImage);
   }
   function refreshJobs() {
     const panel = $('generationProgress');
@@ -299,7 +329,7 @@
   $('generateNear').onclick = generate; $('batchPrompts').onchange = updateBatchSummary;
   $('importPrompts').onclick = () => $('promptsFile').click();
   $('promptsFile').onchange = async e => { const file = e.target.files[0]; if (!file) return; try { if (file.size > 2 * 1024 * 1024) throw new Error('Файл слишком большой (максимум 2 МБ).'); const text = await file.text(); if (text.length > 600000) throw new Error('В поле помещается до 600 000 символов.'); $('prompt').value = text; $('batchPrompts').checked = true; promptCount(); toast('Промпты загружены'); } catch (error) { notice(error.message); } e.target.value = ''; };
-  $('viewReady').onclick = () => resultView('ready'); $('viewQueue').onclick = () => resultView('queue');
+  $('viewReady').onclick = () => resultView('ready'); $('viewAll').onclick = () => resultView('all'); $('viewQueue').onclick = () => resultView('queue');
   $('selectAll').onchange = e => { selected.clear(); if (e.target.checked) gallery.forEach(item => selected.add(item.id)); renderGallery(); };
   $('downloadSelected').onclick = () => downloadGroup(false); $('downloadAll').onclick = () => downloadGroup(true);
   $('openGuide').onclick = () => $('guideDialog').showModal(); $('closeGuide').onclick = () => $('guideDialog').close();
@@ -308,6 +338,11 @@
   $('closeLightbox').onclick = () => $('lightbox').close();
   $('lightboxDownload').onclick = () => selectedImage && saveImage(selectedImage);
   $('lightbox').addEventListener('close', () => { $('lightboxImage').removeAttribute('src'); selectedImage = null; });
+  $('lightboxPrev').onclick = () => stepImage(-1); $('lightboxNext').onclick = () => stepImage(1);
+  $('lightbox').addEventListener('keydown', e => { if (e.key === 'ArrowLeft') { e.preventDefault(); stepImage(-1); } else if (e.key === 'ArrowRight') { e.preventDefault(); stepImage(1); } });
+  let touchX = null, touchY = 0;
+  $('lightboxImage').addEventListener('touchstart', e => { if (e.touches.length === 1) { touchX = e.touches[0].clientX; touchY = e.touches[0].clientY; } }, { passive: true });
+  $('lightboxImage').addEventListener('touchend', e => { if (touchX === null) return; const dx = e.changedTouches[0].clientX - touchX, dy = e.changedTouches[0].clientY - touchY; touchX = null; if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) stepImage(dx < 0 ? 1 : -1); }, { passive: true });
   $('importWorkflow').onclick = () => $('workflowFile').click();
   $('pasteWorkflow').onclick = () => { $('jsonText').value = ''; $('jsonError').hidden = true; $('jsonDialog').showModal(); };
   $('closeJson').onclick = () => $('jsonDialog').close();
