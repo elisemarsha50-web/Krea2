@@ -35,3 +35,24 @@
 .lightbox>p:empty{display:none}
 @media(max-width:520px){.lightbox,.lightbox[open]{width:100vw;padding:0}.lightbox>p{padding:24px 14px 12px;font-size:11px}.lightbox-toolbar{padding:10px 12px}}
 html:has(.lightbox[open]){overflow:hidden}
+#rulePreview{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#a4b39b;font-size:11px}
+#editRules,#addRule{color:var(--accent);font-size:12px;padding:9px 0}
+#rulesDialog{width:min(660px,calc(100% - 28px));max-height:90dvh}
+#rulesDialog .dialog-heading{margin-bottom:10px;gap:12px}
+#rulesDialog h2{font-size:26px;letter-spacing:-.6px;margin:0}
+#rulesDialog .dialog-copy{margin-bottom:20px}
+#rulesDialog .icon-button{flex:none}
+#ruleRows{max-height:42dvh;overflow:auto;overscroll-behavior:contain}
+.rule-row{display:grid;grid-template-columns:1fr 1fr auto;align-items:end;gap:12px;padding:4px 0 12px}
+.rule-row label{min-width:0;font-size:11px;color:#bccbb2}
+.rule-row input:not([type=checkbox]){display:block;margin:6px 0 0;font-size:14px}
+.rule-row .icon-button{margin-bottom:5px;font-size:22px}
+.rule-row .icon-button:hover{color:var(--danger)}
+@media(max-width:520px){
+  #rulesDialog{padding:20px 16px}
+  #rulesDialog h2{font-size:21px}
+  .rule-row{grid-template-columns:1fr auto;gap:8px}
+  .rule-row+.rule-row{border-top:1px solid #394333;padding-top:12px}
+  .rule-row input:not([type=checkbox]){font-size:16px;padding:10px}
+  .rule-row .icon-button{grid-area:1/2/3/3;align-self:center}
+}

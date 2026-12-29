@@ -5,8 +5,8 @@
   <meta name="color-scheme" content="dark"><meta name="theme-color" content="#111413">
   <meta name="description" content="Личная студия генерации изображений. Ваш под, ваши идеи.">
   <title>Krea Studio — личная студия</title>
-  <link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="styles.css">
-  <script src="studio-utils.js" defer></script><script src="app.js?v=2" defer></script>
+  <link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="styles.css?v=3">
+  <script src="studio-utils.js?v=3" defer></script><script src="app.js?v=3" defer></script>
 </head>
 <body>
   <div class="app-shell">
@@ -25,9 +25,10 @@
             <div class="inspiration"><span>С чего начнём?</span><button data-example="landscape">Пейзаж</button><button data-example="portrait">Портрет</button><button data-example="cinema">Кино</button></div>
             <div class="batch-mode">
               <label class="field-label" for="replaceOnPaste">Автозамена при вставке</label>
-              <label class="switch"><input id="replaceOnPaste" type="checkbox" role="switch" aria-describedby="replacementRule" checked><span></span></label>
+              <label class="switch"><input id="replaceOnPaste" type="checkbox" role="switch" aria-describedby="rulePreview" checked><span></span></label>
             </div>
-            <p class="field-note" id="replacementRule">18-year-old man → 13‑year‑old boy</p>
+            <p class="field-note" id="rulePreview"></p>
+            <button class="text-button" type="button" id="editRules" aria-haspopup="dialog">Настроить замены</button>
             <div class="batch-mode"><label class="field-label" for="batchPrompts">Список промптов</label><label class="switch"><input id="batchPrompts" type="checkbox" checked><span></span></label></div><p class="field-note" id="batchSummary">Пустая строка отделяет один промпт от другого.</p>
             <div class="generate-near"><button id="generateNear" class="generate-button"><span>Добавить в очередь</span><span>↗</span></button><button id="importPrompts" class="text-button" type="button">Загрузить промпты .txt ↑</button><input id="promptsFile" type="file" accept=".txt,text/plain" hidden></div>
             <div class="divider"></div>
@@ -59,6 +60,27 @@
   <dialog id="guideDialog" class="connect-dialog guide-dialog"><div class="dialog-heading"><h2>Как пользоваться</h2><button id="closeGuide" class="icon-button" aria-label="Закрыть инструкцию">×</button></div><ol><li><strong>Откройте сайт.</strong> После публикации: <a href="https://elisemarsha50-web.github.io/Krea2/" target="_blank" rel="noopener">elisemarsha50-web.github.io/Krea2/ ↗</a>. Сайт открывается и без пода; для генерации нужен работающий под.</li><li><strong>Подключите новый под.</strong> Дождитесь установки шлюза. В Jupyter скачайте <code>/workspace/krea-connection.json</code>. Нажмите «Подключить под» → «Загрузить файл подключения». При пересоздании пода загрузите новый файл.</li><li><strong>Загрузите workflow.</strong> В ComfyUI: File → Export (API). На сайте нажмите «Загрузить API» или «Вставить JSON». Проверьте выбранное поле промпта и сообщение о моделях. Сам API-файл не содержит адреса пода.</li><li><strong>Один или много промптов.</strong> Включите «Список промптов» и вставьте описания, разделённые одной или любым количеством пустых строк. Например, 20 описаний дадут 20 заданий. Обычные переносы строки внутри описания сохраняются. Для одного многоабзацного промпта выключите этот режим. Можно загрузить файл .txt.</li><li><strong>Выберите количество.</strong> «Изображений на каждый промпт» задаёт число отдельных заданий для каждого описания. 20 промптов × 2 = 40 заданий. Размер и шаги применяются ко всему отправляемому пакету.</li><li><strong>Нажмите «Добавить в очередь».</strong> Кнопка рядом с промптом остаётся доступной. Можно сразу менять текст и отправлять ещё. Отправка идёт без ожидания готового фото; один GPU обычно выполняет задания последовательно. Статусы и отмена — во вкладке «Очередь».</li><li><strong>Скачайте результаты.</strong> Откройте «Готовые кадры». Нажмите на кадр для увеличения, отметьте нужные фотографии и выберите «Скачать выбранные ZIP» либо «Скачать всё ZIP». Архив создаётся в браузере; фотографии не отправляются на GitHub.</li><li><strong>Перед закрытием вкладки сохраните кадры.</strong> Ключ, очередь интерфейса и галерея находятся в памяти вкладки. Обновление страницы сбрасывает их, но уже принятые задания могут продолжать работать на поде. Повторно не отправляйте пакет, пока не проверите ComfyUI.</li></ol><details class="connection-help"><summary>Если под ещё без шлюза</summary><p>Откройте терминал пода, скачайте <code>pod/install-from-github.sh</code> из репозитория и запустите его с адресом <code>https://github.com/elisemarsha50-web/Krea2</code>. Команды приведены в README репозитория. Для прямого ComfyUI после защиты: логин <code>studio</code>, пароль — ключ из файла подключения.</p></details></dialog>
   <dialog id="jsonDialog" class="connect-dialog"><div class="dialog-heading"><h2 id="jsonTitle">API-workflow</h2><button id="closeJson" class="icon-button" aria-label="Закрыть импорт JSON">×</button></div><label class="field-label" for="jsonText">Вставьте содержимое JSON-файла</label><textarea id="jsonText" spellcheck="false" placeholder="{ … }"></textarea><p id="jsonError" class="error-text" hidden></p><button id="applyJson" class="generate-button">Загрузить JSON ↗</button></dialog>
   <dialog id="lightbox" class="lightbox"><div class="lightbox-toolbar"><span id="lightboxInfo"></span><button id="lightboxDownload" class="text-button">Скачать PNG ↗</button><button id="closeLightbox" class="icon-button" aria-label="Закрыть изображение">×</button></div><button id="lightboxPrev" class="lightbox-nav lightbox-prev" type="button" aria-label="Предыдущее фото">‹</button><img id="lightboxImage" alt="Сгенерированное изображение"><button id="lightboxNext" class="lightbox-nav lightbox-next" type="button" aria-label="Следующее фото">›</button><p id="lightboxPrompt"></p></dialog>
+  <dialog id="rulesDialog" class="connect-dialog" aria-labelledby="rulesTitle">
+    <form id="rulesForm" autocomplete="off">
+      <div class="dialog-heading">
+        <h2 id="rulesTitle">Автозамена при вставке</h2>
+        <button type="button" class="icon-button" id="closeRules" aria-label="Закрыть без сохранения">×</button>
+      </div>
+      <p class="dialog-copy">Поиск по целым словам и фразам без учёта регистра. Чтобы удалить текст, оставьте второе поле пустым.</p>
+      <div id="ruleRows"></div>
+      <template id="ruleTemplate">
+        <div class="rule-row">
+          <label>Что заменить<input type="text" name="from" placeholder="Например, summer" spellcheck="false"></label>
+          <label>На что заменить<input type="text" name="to" placeholder="Например, winter" spellcheck="false"></label>
+          <button type="button" class="icon-button" aria-label="Удалить замену" title="Удалить замену">×</button>
+        </div>
+      </template>
+      <button type="button" class="text-button" id="addRule">+ Добавить замену</button>
+      <p class="error-text" id="rulesError" role="alert" hidden></p>
+      <p class="field-note">Правила сохраняются в этом браузере и действуют при следующей вставке.</p>
+      <button type="submit" class="generate-button">Сохранить замены</button>
+    </form>
+  </dialog>
   <div id="toast" class="toast" role="status" hidden></div>
 </body>
 </html>

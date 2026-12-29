@@ -4,6 +4,33 @@
     const normalized = String(text).replace(/\r\n?/g, '\n').trim();
     return normalized ? (batch ? normalized.split(/\n[\t ]*\n(?:[\t ]*\n)*/).map(s => s.trim()).filter(Boolean) : [normalized]) : [];
   }
+  function ruleKey(text) {
+    return text.toLowerCase().replace(/[‐‑]/g, '-').replace(/[ \t\u00a0]+/g, ' ');
+  }
+  function applyRules(text, rules, limit = Infinity) {
+    const values = new Map(rules.map(({from, to}) => [ruleKey(from), to]));
+    values.delete('');
+    if (!values.size) return text;
+
+    // Match the longest original phrase once. Replacement text is never scanned again.
+    const word = /[\p{L}\p{M}\p{N}_]/u;
+    const patterns = [...values.keys()].sort((a, b) => b.length - a.length).map(key => {
+      const literal = key.replace(/[.*+?^$()|[\]\\]/g, '\\$&')
+        .replace(/-/g, '[-‐‑]').replace(/ /g, '[ \\t\\u00a0]+');
+      const start = word.test(key[0]) ? '(?<!' + word.source + ')' : '';
+      const end = word.test(key.at(-1)) ? '(?!' + word.source + ')' : '';
+      return start + literal + end;
+    });
+    const search = new RegExp(patterns.join('|'), 'giu');
+    let result = '', offset = 0;
+    for (const match of text.matchAll(search)) {
+      const replacement = values.get(ruleKey(match[0])) ?? match[0];
+      if (result.length + match.index - offset + replacement.length > limit) return null;
+      result += text.slice(offset, match.index) + replacement;
+      offset = match.index + match[0].length;
+    }
+    return result + text.slice(offset);
+  }
   const table = Uint32Array.from({length: 256}, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ c >>> 1 : c >>> 1; return c >>> 0; });
   function crc32(bytes) { let crc = 0xffffffff; for (const b of bytes) crc = table[(crc ^ b) & 255] ^ crc >>> 8; return (crc ^ 0xffffffff) >>> 0; }
   async function zipImages(items) {
@@ -26,6 +53,6 @@
     end.setUint32(0, 0x06054b50, true); end.setUint16(8, items.length, true); end.setUint16(10, items.length, true); end.setUint32(12, length, true); end.setUint32(16, offset, true);
     return new Blob([...chunks, ...central, trailer], {type:'application/zip'});
   }
-  const api = Object.freeze({splitPrompts, crc32, zipImages});
+  const api = Object.freeze({splitPrompts, ruleKey, applyRules, crc32, zipImages});
   if (typeof module === 'object' && module.exports) module.exports = api; else root.KreaUtils = api;
 })(typeof globalThis === 'object' ? globalThis : this);

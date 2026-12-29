@@ -317,19 +317,86 @@
   $('connectForm').onsubmit = connect;
   $('toggleKey').onclick = () => { const showing = $('accessKey').type === 'password'; $('accessKey').type = showing ? 'text' : 'password'; $('toggleKey').setAttribute('aria-label', showing ? 'Скрыть ключ' : 'Показать ключ'); };
   $('disconnect').onclick = () => { if ([...jobs.values()].some(j => !['complete', 'cancelled', 'error'].includes(j.state))) { notice('Сначала завершите или отмените задания.'); $('connectDialog').close(); return; } key = ''; endpoint = ''; $('accessKey').value = ''; $('endpoint').value = ''; setConnection(false); $('connectDialog').close(); toast('Ключ удалён из памяти вкладки'); };
+  const rulesKey = 'krea2.pasteRules.v1';
+  let rules = [{from: '18-year-old man', to: '13‑year‑old boy'}];
+  try {
+    const saved = JSON.parse(localStorage.getItem(rulesKey));
+    if (Array.isArray(saved?.rules) && saved.rules.every(r => typeof r?.from === 'string' && typeof r.to === 'string')) {
+      rules = saved.rules;
+      $('replaceOnPaste').checked = saved.enabled !== false;
+    }
+  } catch { /* Storage may be disabled. Keep the in-memory defaults. */ }
+
+  function updateRulesPreview() {
+    const first = rules[0];
+    $('rulePreview').textContent = first ? first.from + ' → ' + (first.to || 'удалить') : 'Нет замен';
+    $('editRules').textContent = 'Настроить замены (' + rules.length + ')';
+  }
+  function saveRules() {
+    updateRulesPreview();
+    try {
+      localStorage.setItem(rulesKey, JSON.stringify({rules, enabled: $('replaceOnPaste').checked}));
+    } catch {
+      toast('Браузер не сохранил настройки. Они действуют только в этой вкладке.');
+    }
+  }
+  function addRuleRow({from = '', to = ''} = {}) {
+    const row = $('ruleTemplate').content.firstElementChild.cloneNode(true);
+    const [source, target] = row.querySelectorAll('input');
+    source.value = from;
+    target.value = to;
+    row.querySelector('button').onclick = () => {
+      row.remove();
+      $('rulesError').hidden = true;
+    };
+    $('ruleRows').append(row);
+    return source;
+  }
+  updateRulesPreview();
+  $('replaceOnPaste').onchange = saveRules;
+  $('editRules').onclick = () => {
+    $('ruleRows').replaceChildren();
+    $('rulesError').hidden = true;
+    rules.forEach(addRuleRow);
+    if (!rules.length) addRuleRow();
+    $('rulesDialog').showModal();
+  };
+  $('addRule').onclick = () => addRuleRow().focus();
+  $('closeRules').onclick = () => $('rulesDialog').close();
+  $('rulesForm').onsubmit = event => {
+    event.preventDefault();
+    const next = [], seen = new Set();
+    for (const row of $('ruleRows').children) {
+      const [source, target] = row.querySelectorAll('input');
+      const from = source.value.trim(), to = target.value;
+      if (!from && !to) continue;
+      const key = KreaUtils.ruleKey(from);
+      if (!from || seen.has(key)) {
+        $('rulesError').textContent = !from ? 'Укажите текст для поиска.' : 'Для этого текста уже есть замена.';
+        $('rulesError').hidden = false;
+        source.focus();
+        return;
+      }
+      seen.add(key);
+      next.push({from, to});
+    }
+    rules = next;
+    $('rulesDialog').close();
+    saveRules();
+  };
   $('prompt').oninput = promptCount;
   $('prompt').onpaste = event => {
     if (!$('replaceOnPaste').checked) return;
     const text = event.clipboardData?.getData('text/plain');
     if (!text) return;
-    const updated = text.replace(/\b18[-\u2010\u2011]year[-\u2010\u2011]old[ \t\u00a0]+man\b/gi, '13‑year‑old boy');
-    if (updated === text) return;
-
-    event.preventDefault();
     const field = event.currentTarget;
     const { selectionStart, selectionEnd } = field;
-    const pasted = updated.replace(/\r\n?/g, '\n');
-    if (field.value.length - (selectionEnd - selectionStart) + pasted.length > field.maxLength) {
+    const available = field.maxLength - field.value.length + selectionEnd - selectionStart;
+    const original = text.replace(/\r\n?/g, '\n');
+    const pasted = KreaUtils.applyRules(original, rules, available);
+    if (pasted === original) return;
+    event.preventDefault();
+    if (pasted === null || pasted.length > available) {
       toast('В поле помещается до 600 000 символов.');
       return;
     }
@@ -382,7 +449,7 @@
     catch (error) { $('connectError').textContent = error.message; $('connectError').hidden = false; }
     event.target.value = '';
   };
-  // No analytics, browser storage, remote fonts, or persistent keys.
+  // Only replacement preferences persist. Connection credentials stay in memory.
   fetch('workflow.json', { cache: 'no-store' }).then(r => { if (!r.ok) throw new Error(); return r.json(); }).then(data => loadWorkflow(data, 'Krea 2 · базовый workflow', true)).catch(() => notice('Загрузите API-workflow кнопкой «Загрузить API». Если сайт открыт как файл, запустите локальный сервер по инструкции.'));
   updateSize(); updateBatchSummary(); refreshJobs();
 })();
