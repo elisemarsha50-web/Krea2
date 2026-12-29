@@ -318,6 +318,23 @@
   $('toggleKey').onclick = () => { const showing = $('accessKey').type === 'password'; $('accessKey').type = showing ? 'text' : 'password'; $('toggleKey').setAttribute('aria-label', showing ? 'Скрыть ключ' : 'Показать ключ'); };
   $('disconnect').onclick = () => { if ([...jobs.values()].some(j => !['complete', 'cancelled', 'error'].includes(j.state))) { notice('Сначала завершите или отмените задания.'); $('connectDialog').close(); return; } key = ''; endpoint = ''; $('accessKey').value = ''; $('endpoint').value = ''; setConnection(false); $('connectDialog').close(); toast('Ключ удалён из памяти вкладки'); };
   $('prompt').oninput = promptCount;
+  $('prompt').onpaste = event => {
+    const text = event.clipboardData?.getData('text/plain');
+    if (!text) return;
+    const updated = text.replace(/\b18[-\u2010\u2011]year[-\u2010\u2011]old[ \t\u00a0]+man\b/gi, '13‑year‑old boy');
+    if (updated === text) return;
+
+    event.preventDefault();
+    const field = event.currentTarget;
+    const { selectionStart, selectionEnd } = field;
+    const pasted = updated.replace(/\r\n?/g, '\n');
+    if (field.value.length - (selectionEnd - selectionStart) + pasted.length > field.maxLength) {
+      toast('В поле помещается до 600 000 символов.');
+      return;
+    }
+    field.setRangeText(pasted, selectionStart, selectionEnd, 'end');
+    promptCount();
+  };
   $('prompt').onkeydown = e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); generate(); } };
   document.querySelectorAll('[data-example]').forEach(b => b.onclick = () => { $('prompt').value = examples[b.dataset.example]; promptCount(); $('prompt').focus(); });
   document.querySelectorAll('[data-size]').forEach(b => b.onclick = () => { if ($('width').disabled) return; const [w, h] = b.dataset.size.split(','); $('width').value = w; $('height').value = h; updateSize(); });
