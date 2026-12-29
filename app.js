@@ -319,6 +319,7 @@
   $('disconnect').onclick = () => { if ([...jobs.values()].some(j => !['complete', 'cancelled', 'error'].includes(j.state))) { notice('Сначала завершите или отмените задания.'); $('connectDialog').close(); return; } key = ''; endpoint = ''; $('accessKey').value = ''; $('endpoint').value = ''; setConnection(false); $('connectDialog').close(); toast('Ключ удалён из памяти вкладки'); };
   $('prompt').oninput = promptCount;
   $('prompt').onpaste = event => {
+    if (!$('replaceOnPaste').checked) return;
     const text = event.clipboardData?.getData('text/plain');
     if (!text) return;
     const updated = text.replace(/\b18[-\u2010\u2011]year[-\u2010\u2011]old[ \t\u00a0]+man\b/gi, '13‑year‑old boy');

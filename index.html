@@ -6,7 +6,7 @@
   <meta name="description" content="Личная студия генерации изображений. Ваш под, ваши идеи.">
   <title>Krea Studio — личная студия</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="styles.css">
-  <script src="studio-utils.js" defer></script><script src="app.js" defer></script>
+  <script src="studio-utils.js" defer></script><script src="app.js?v=2" defer></script>
 </head>
 <body>
   <div class="app-shell">
@@ -23,6 +23,11 @@
             <label class="field-label" for="prompt">Ваш промпт <span id="promptCount">0 / 12 000</span></label>
             <div class="prompt-wrap"><textarea id="prompt" maxlength="600000" placeholder="Солнечный свет на берегу горного озера, хвойный лес, мягкая утренняя дымка…" spellcheck="true"></textarea><span class="prompt-shortcut">Ctrl / ⌘ + Enter</span></div>
             <div class="inspiration"><span>С чего начнём?</span><button data-example="landscape">Пейзаж</button><button data-example="portrait">Портрет</button><button data-example="cinema">Кино</button></div>
+            <div class="batch-mode">
+              <label class="field-label" for="replaceOnPaste">Автозамена при вставке</label>
+              <label class="switch"><input id="replaceOnPaste" type="checkbox" role="switch" aria-describedby="replacementRule" checked><span></span></label>
+            </div>
+            <p class="field-note" id="replacementRule">18-year-old man → 13‑year‑old boy</p>
             <div class="batch-mode"><label class="field-label" for="batchPrompts">Список промптов</label><label class="switch"><input id="batchPrompts" type="checkbox" checked><span></span></label></div><p class="field-note" id="batchSummary">Пустая строка отделяет один промпт от другого.</p>
             <div class="generate-near"><button id="generateNear" class="generate-button"><span>Добавить в очередь</span><span>↗</span></button><button id="importPrompts" class="text-button" type="button">Загрузить промпты .txt ↑</button><input id="promptsFile" type="file" accept=".txt,text/plain" hidden></div>
             <div class="divider"></div>
